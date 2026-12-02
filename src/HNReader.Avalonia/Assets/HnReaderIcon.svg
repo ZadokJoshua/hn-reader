@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- HN Reader app icon (master). Every PNG/ICO size is rendered from this file. -->
+  <title>HN Reader</title>
+  <!-- page -->
+  <rect x="82" y="58" width="348" height="396" rx="30" fill="#FFFFFF" stroke="#3C4048" stroke-width="22"/>
+  <!-- masthead -->
+  <rect x="120" y="96" width="272" height="104" rx="18" fill="#FF6600"/>
+  <g fill="#FFFFFF">
+    <!-- H -->
+    <rect x="203" y="118" width="15" height="60"/>
+    <rect x="235" y="118" width="15" height="60"/>
+    <rect x="203" y="141" width="47" height="14"/>
+    <!-- N -->
+    <rect x="263" y="118" width="15" height="60"/>
+    <rect x="295" y="118" width="15" height="60"/>
+    <polygon points="263,118 280,118 310,178 293,178"/>
+  </g>
+  <!-- text lines -->
+  <g fill="#8C929C">
+    <rect x="120" y="238" width="272" height="28" rx="14"/>
+    <rect x="120" y="292" width="224" height="28" rx="14"/>
+    <rect x="120" y="346" width="256" height="28" rx="14"/>
+    <rect x="120" y="400" width="160" height="28" rx="14"/>
+  </g>
+</svg>

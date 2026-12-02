@@ -47,3 +47,4 @@ dotnet publish src/HNReader.Avalonia -c Release -r win-x64 -o publish
 ## License
 
 [MIT](LICENSE). Bundled third-party components are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+See also the [privacy policy](PRIVACY.md).
