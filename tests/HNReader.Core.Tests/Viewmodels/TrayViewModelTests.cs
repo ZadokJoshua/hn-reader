@@ -12,7 +12,6 @@ public class TrayViewModelTests
     {
         public AppTheme Theme { get; set; }
         public bool ConfirmCommentLinks { get; set; }
-        public bool HasShownTrayTip { get; set; }
         public StoryType TrayCategory { get; set; } = StoryType.Top;
         public event EventHandler<AppTheme>? ThemeChanged { add { } remove { } }
         public void Save() { }

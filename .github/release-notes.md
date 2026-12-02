@@ -11,7 +11,7 @@ Works on Windows 10 and 11 (64-bit). Nothing else to install — .NET is include
 ## Good to know
 
 - The app talks only to Hacker News, plus favicon lookups for story sites. No accounts, no tracking.
-- Closing the window keeps HN Reader in the system tray: click its icon for the top stories of each feed. To quit, right-click the icon and choose **Quit HN Reader**. (On Windows 11 the icon may start under the **^** hidden-icons arrow; drag it onto the taskbar to keep it visible.)
+- Closing the window keeps HN Reader in the system tray: click its icon for the top stories of each feed. To quit, right-click the icon and choose **Quit HN Reader**.
 - Your favourites and settings are stored in `%APPDATA%\HNReader`.
 - To uninstall, quit HN Reader from the tray, then delete the folder you extracted, and `%APPDATA%\HNReader` if you also want to remove your data.
 

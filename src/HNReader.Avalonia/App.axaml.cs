@@ -9,7 +9,6 @@ using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Styling;
-using HNReader.Avalonia.Controls;
 using HNReader.Avalonia.Factories;
 using HNReader.Avalonia.Services;
 using HNReader.Avalonia.Views;
@@ -135,33 +134,16 @@ public partial class App : Application
         else if (viewAll && navigation.CurrentPage != page) navigation.NavigateToPage(page);
     }
 
-    private async void OnMainWindowClosing(object? sender, global::Avalonia.Controls.WindowClosingEventArgs e)
+    private void OnMainWindowClosing(object? sender, global::Avalonia.Controls.WindowClosingEventArgs e)
     {
         // Quit from the tray, or Windows signing out / shutting down: really close.
         if (_quitting || e.CloseReason is global::Avalonia.Controls.WindowCloseReason.OSShutdown
                                        or global::Avalonia.Controls.WindowCloseReason.ApplicationShutdown)
             return;
 
+        // Otherwise the window just hides; the app stays in the tray.
         e.Cancel = true;
-        if (sender is not global::Avalonia.Controls.Window window) return;
-
-        var settings = Services.GetRequiredService<ISettingsService>();
-        if (!settings.HasShownTrayTip)
-        {
-            settings.HasShownTrayTip = true;
-            await AppDialogWindow.ShowAsync(
-                window,
-                "HN Reader is still running",
-                new global::Avalonia.Controls.TextBlock
-                {
-                    Text = "It keeps running in the system tray so your top stories are a click away. "
-                         + "To quit, right-click the HN Reader icon in the tray and choose Quit.",
-                    TextWrapping = global::Avalonia.Media.TextWrapping.Wrap,
-                    MaxWidth = 420,
-                });
-        }
-
-        window.Hide();
+        (sender as global::Avalonia.Controls.Window)?.Hide();
     }
 
     private void Quit()

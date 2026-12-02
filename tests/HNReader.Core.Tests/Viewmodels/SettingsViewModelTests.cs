@@ -10,7 +10,6 @@ public class SettingsViewModelTests
     {
         public AppTheme Theme { get; set; } = AppTheme.Dark;
         public bool ConfirmCommentLinks { get; set; } = true;
-        public bool HasShownTrayTip { get; set; }
         public StoryType TrayCategory { get; set; }
         public event EventHandler<AppTheme>? ThemeChanged { add { } remove { } }
         public void Save() { }
