@@ -11,6 +11,7 @@ on:
     paths:
       - .github/workflows/release.yml
       - src/HNReader.Avalonia/HNReader.Avalonia.csproj
+      - build/**
   workflow_dispatch:
 
 permissions:
@@ -86,6 +87,49 @@ jobs:
           "$hash  $zip" | Out-File -Encoding ascii "$zip.sha256"
 
           "zip=$zip" >> $env:GITHUB_OUTPUT
+
+      # Microsoft Store package. A packaged app runs from its install folder, so it is
+      # published without single-file bundling. The Store signs it on submission, so it is
+      # kept as a workflow artifact for upload to Partner Center rather than attached to
+      # the GitHub release (an unsigned .msix can't be installed by double-clicking).
+      # The identity comes from repository variables copied from Partner Center's
+      # Product identity page; without them the package gets placeholder values.
+      - name: Publish (Store)
+        run: >
+          dotnet publish src/HNReader.Avalonia/HNReader.Avalonia.csproj
+          --configuration Release
+          --runtime win-x64
+          -p:Version=${{ steps.version.outputs.version }}
+          -p:PublishSingleFile=false
+          --output publish-msix
+
+      - name: Package MSIX
+        id: msix
+        shell: pwsh
+        env:
+          MSIX_IDENTITY_NAME: ${{ vars.MSIX_IDENTITY_NAME }}
+          MSIX_PUBLISHER: ${{ vars.MSIX_PUBLISHER }}
+          MSIX_PUBLISHER_DISPLAY_NAME: ${{ vars.MSIX_PUBLISHER_DISPLAY_NAME }}
+          MSIX_DISPLAY_NAME: ${{ vars.MSIX_DISPLAY_NAME }}
+        run: |
+          $msix = "HNReader-${{ steps.version.outputs.tag }}-win-x64.msix"
+          $params = @{
+            PublishDir = 'publish-msix'
+            Version    = '${{ steps.version.outputs.version }}'
+            Output     = $msix
+          }
+          if ($env:MSIX_IDENTITY_NAME) { $params.IdentityName = $env:MSIX_IDENTITY_NAME }
+          if ($env:MSIX_PUBLISHER) { $params.Publisher = $env:MSIX_PUBLISHER }
+          if ($env:MSIX_PUBLISHER_DISPLAY_NAME) { $params.PublisherDisplayName = $env:MSIX_PUBLISHER_DISPLAY_NAME }
+          if ($env:MSIX_DISPLAY_NAME) { $params.DisplayName = $env:MSIX_DISPLAY_NAME }
+          ./build/package-msix.ps1 @params
+          "msix=$msix" >> $env:GITHUB_OUTPUT
+
+      - name: Upload Store package
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.msix.outputs.msix }}
+          path: ${{ steps.msix.outputs.msix }}
 
       - name: Upload artifact (dry run)
         if: github.ref_type != 'tag'
