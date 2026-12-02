@@ -50,6 +50,19 @@ public class SettingsService : ISettingsService
         }
     }
 
+    public StoryType TrayCategory
+    {
+        get => _settings.TrayCategory;
+        set
+        {
+            if (_settings.TrayCategory != value)
+            {
+                _settings.TrayCategory = value;
+                Save();
+            }
+        }
+    }
+
     public void Save()
     {
         try
@@ -102,5 +115,7 @@ public class SettingsService : ISettingsService
 
         // Defaults to true so a settings file written before this existed still prompts.
         public bool ConfirmCommentLinks { get; set; } = true;
+
+        public StoryType TrayCategory { get; set; } = StoryType.Top;
     }
 }
