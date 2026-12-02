@@ -1,9 +1,11 @@
 using System;
+using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using HNReader.Avalonia.Factories;
 using HNReader.Core.Enums;
 using HNReader.Core.Interfaces;
+using HNReader.Core.Models;
 using HNReader.Core.Viewmodels;
 
 namespace HNReader.Avalonia.Services;
@@ -30,7 +32,15 @@ public class NavigationService(PageFactory pageFactory)
 
     private ContentControl? _host;
 
+    // The page on screen and its first load, so the tray can wait for the list before
+    // selecting a story in it.
+    private Task _currentLoad = Task.CompletedTask;
+
     public event Action<ApplicationPages>? Navigated;
+
+    public ApplicationPages? CurrentPage { get; private set; }
+
+    public BaseViewModel? CurrentViewModel { get; private set; }
 
     public void Initialize(ContentControl host) => _host = host;
 
@@ -43,17 +53,34 @@ public class NavigationService(PageFactory pageFactory)
         var pageInstance = pageFactory.GetPage(page);
         _host.Content = pageInstance;
 
+        CurrentPage = page;
         Navigated?.Invoke(page);
 
         var viewModel = pageFactory.GetPageViewModel(page);
         pageInstance.DataContext = viewModel;
+        CurrentViewModel = viewModel;
 
         // else-if, never a second if: a ViewModel must not be able to load twice
         // by satisfying both branches.
-        if (viewModel is PageViewModel pageViewModel) _ = pageViewModel.PopulateListAsync();
-        else if (viewModel is IInitializableViewModel initializable) _ = initializable.InitializeAsync();
+        if (viewModel is PageViewModel pageViewModel) _currentLoad = pageViewModel.PopulateListAsync();
+        else if (viewModel is IInitializableViewModel initializable) _currentLoad = initializable.InitializeAsync();
+        else _currentLoad = Task.CompletedTask;
 
         if (previousPage != null) ScheduleTeardown(previousPage);
+    }
+
+    /// <summary>
+    /// Shows <paramref name="page"/> (re-using it if it is already on screen) and, once its
+    /// list has loaded, selects <paramref name="story"/>.
+    /// </summary>
+    public async Task ShowStoryAsync(ApplicationPages page, Story story)
+    {
+        if (CurrentPage != page) NavigateToPage(page);
+
+        try { await _currentLoad; }
+        catch { /* the page shows its own error; still select the story below */ }
+
+        if (CurrentViewModel is PageViewModel pageViewModel) pageViewModel.FocusStory(story);
     }
 
     private void ScheduleTeardown(UserControl previousPage) =>

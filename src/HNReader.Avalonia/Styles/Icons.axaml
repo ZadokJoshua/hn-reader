@@ -71,4 +71,10 @@
     <!-- globe-simple : placeholder when a site has no favicon -->
     <x:String x:Key="IconGlobe">&#xE28E;</x:String>
 
+    <!-- Tray panel -->
+    <!-- arrow-clockwise : refresh -->
+    <x:String x:Key="IconRefresh">&#xE036;</x:String>
+    <!-- arrow-right : "View all" -->
+    <x:String x:Key="IconArrowRight">&#xE06C;</x:String>
+
 </ResourceDictionary>

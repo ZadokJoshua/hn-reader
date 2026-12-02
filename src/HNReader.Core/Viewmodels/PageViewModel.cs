@@ -303,6 +303,28 @@ public abstract partial class PageViewModel : BaseViewModel
         }
     }
 
+    /// <summary>
+    /// Selects <paramref name="story"/> in the list (used when the tray panel opens a story).
+    /// The feed may have moved since the tray fetched it, so if the story isn't in the loaded
+    /// page it is put at the top rather than silently not shown.
+    /// </summary>
+    public void FocusStory(Story story)
+    {
+        ArgumentNullException.ThrowIfNull(story);
+
+        var match = Stories.FirstOrDefault(s => s.Id == story.Id);
+        if (match is null)
+        {
+            match = story;
+            Stories.Insert(0, match);
+            ApplySearchFilter();
+            IsDataVisible = true;
+            OnPropertyChanged(nameof(HasStories));
+        }
+
+        SelectedStory = match;
+    }
+
     private void ResetPageState()
     {
         SelectedStory = null;

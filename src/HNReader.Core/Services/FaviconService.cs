@@ -29,6 +29,7 @@ public class FaviconService : IFaviconService
     private readonly HttpClient _httpClient;
     private readonly string? _diskCacheDirectory;
     private readonly ILogger? _logger;
+    private readonly Func<byte[], byte[]?>? _normalize;
 
     private readonly LRUCache<string, byte[]> _positiveCache =
         new(AppFileNames.FAVICON_MEMORY_CACHE_SIZE, AppFileNames.FAVICON_POSITIVE_TTL);
@@ -42,11 +43,21 @@ public class FaviconService : IFaviconService
     // identical chain.
     private readonly ConcurrentDictionary<string, Task<byte[]?>> _inFlight = new();
 
-    public FaviconService(HttpClient httpClient, string? diskCacheDirectory = null, ILogger? logger = null)
+    /// <param name="normalize">
+    /// Optional: turns downloaded icon bytes into the bytes that are cached (the UI layer
+    /// shrinks them to a small PNG, since sites often serve 100 KB+ .ico files that are
+    /// drawn at 16 px). Returning null or throwing keeps the original bytes.
+    /// </param>
+    public FaviconService(
+        HttpClient httpClient,
+        string? diskCacheDirectory = null,
+        ILogger? logger = null,
+        Func<byte[], byte[]?>? normalize = null)
     {
         _httpClient = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
         _diskCacheDirectory = diskCacheDirectory;
         _logger = logger;
+        _normalize = normalize;
 
         TryPrepareDiskCache();
     }
@@ -86,6 +97,7 @@ public class FaviconService : IFaviconService
 
             if (bytes is not null)
             {
+                bytes = Normalize(bytes);
                 _positiveCache.Set(host, bytes);
                 TryWriteDisk(host, bytes);
             }
@@ -244,6 +256,21 @@ public class FaviconService : IFaviconService
     // Survives restarts, so a previously-seen list paints with no network at all.
     // Every operation here is best-effort: a cache is never worth failing a render over.
 
+    private byte[] Normalize(byte[] bytes)
+    {
+        if (_normalize is null) return bytes;
+
+        try
+        {
+            var normalized = _normalize(bytes);
+            return normalized is { Length: > 0 } ? normalized : bytes;
+        }
+        catch
+        {
+            return bytes;
+        }
+    }
+
     private void TryPrepareDiskCache()
     {
         if (string.IsNullOrWhiteSpace(_diskCacheDirectory)) return;
@@ -251,7 +278,7 @@ public class FaviconService : IFaviconService
         try
         {
             Directory.CreateDirectory(_diskCacheDirectory);
-            PurgeExpiredDiskEntries();
+            PurgeDiskCache();
         }
         catch (Exception ex)
         {
@@ -259,22 +286,56 @@ public class FaviconService : IFaviconService
         }
     }
 
-    private void PurgeExpiredDiskEntries()
+    /// <summary>
+    /// Deletes cached icons older than <see cref="AppFileNames.FAVICON_DISK_TTL"/>, then the
+    /// oldest remaining ones until the folder is within
+    /// <see cref="AppFileNames.FAVICON_DISK_MAX_BYTES"/>. Runs at startup and periodically,
+    /// since the app can stay open in the tray for weeks. Best-effort; never throws.
+    /// </summary>
+    public void PurgeDiskCache()
     {
         if (string.IsNullOrWhiteSpace(_diskCacheDirectory)) return;
 
-        var cutoff = DateTime.UtcNow - AppFileNames.FAVICON_DISK_TTL;
-
-        foreach (var file in Directory.EnumerateFiles(_diskCacheDirectory, "*.bin"))
+        try
         {
-            try
+            if (!Directory.Exists(_diskCacheDirectory)) return;
+
+            var cutoff = DateTime.UtcNow - AppFileNames.FAVICON_DISK_TTL;
+            var kept = new List<FileInfo>();
+
+            foreach (var file in new DirectoryInfo(_diskCacheDirectory).EnumerateFiles("*.bin"))
             {
-                if (File.GetLastWriteTimeUtc(file) < cutoff) File.Delete(file);
+                if (file.LastWriteTimeUtc < cutoff) TryDelete(file);
+                else kept.Add(file);
             }
-            catch
+
+            var total = kept.Sum(f => f.Length);
+            if (total <= AppFileNames.FAVICON_DISK_MAX_BYTES) return;
+
+            foreach (var file in kept.OrderBy(f => f.LastWriteTimeUtc))
             {
-                // Locked or already gone - the next startup can try again.
+                if (total <= AppFileNames.FAVICON_DISK_MAX_BYTES) break;
+                var length = file.Length;
+                if (TryDelete(file)) total -= length;
             }
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogWarning(LogCategory, "Favicon cache cleanup failed.", ex);
+        }
+    }
+
+    private static bool TryDelete(FileInfo file)
+    {
+        try
+        {
+            file.Delete();
+            return true;
+        }
+        catch
+        {
+            // Locked or already gone - the next cleanup can try again.
+            return false;
         }
     }
 

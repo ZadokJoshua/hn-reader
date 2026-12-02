@@ -61,6 +61,14 @@ public sealed class Logger : ILogger
         _consumer = Task.Run(() => ConsumeAsync(_cts.Token));
     }
 
+    /// <summary>
+    /// Deletes expired log files. Also runs at construction; call it periodically when the
+    /// process lives for days (the app can stay in the tray). The open file is held without
+    /// delete sharing, so it is never removed from under the writer.
+    /// </summary>
+    public void PurgeExpiredLogs() =>
+        _writer.PurgeExpired(AppFileNames.LOG_TTL, AppFileNames.LOG_MAX_FILES);
+
     public void LogTrace(string category, string message, Exception? exception = null,
         IReadOnlyList<KeyValuePair<string, object?>>? context = null)
         => Enqueue(LogLevel.Trace, category, message, exception, context);
@@ -127,20 +135,7 @@ public sealed class Logger : ILogger
         {
             await foreach (var entry in _channel.Reader.ReadAllAsync(token).ConfigureAwait(false))
             {
-            try
-            {
-                var rotated = _writer.WriteLine(entry.Line, _currentMaxBytes);
-                if (rotated)
-                {
-                    var path = Path.Combine(LogDirectory, LoggingPaths.BuildLogFileName(DateTimeOffset.UtcNow));
-                    _writer.OpenNew(path);
-                    lock (_pathLock) _currentPath = path;
-                }
-            }
-                catch (Exception ex)
-                {
-                    Debug.WriteLine($"[Logger] Write failed: {ex.Message}");
-                }
+                WriteEntry(entry.Line);
 
                 if (Interlocked.Exchange(ref _droppedSinceLastWarning, 0) > 0)
                 {
@@ -159,20 +154,44 @@ public sealed class Logger : ILogger
         catch (OperationCanceledException) { /* shutdown */ }
     }
 
+    // Shared by the background consumer and FlushAsync, which can both be writing.
+    private readonly object _writeLock = new();
+
+    /// <summary>
+    /// Writes one line, starting a new file first when the current one is full. The writer
+    /// closes the full file without writing the line, so it is written again to the new one.
+    /// </summary>
+    private void WriteEntry(string line)
+    {
+        lock (_writeLock)
+        {
+            try
+            {
+                if (!_writer.WriteLine(line, _currentMaxBytes)) return;
+
+                var path = Path.Combine(LogDirectory, LoggingPaths.BuildLogFileName(DateTimeOffset.UtcNow));
+                _writer.OpenNew(path);
+                lock (_pathLock) _currentPath = path;
+                _writer.WriteLine(line, _currentMaxBytes);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[Logger] Write failed: {ex.Message}");
+            }
+        }
+    }
+
+    /// <summary>
+    /// Writes everything still queued, e.g. the fatal entry logged just before a crash.
+    /// Pending entries are written, never discarded.
+    /// </summary>
     public Task FlushAsync()
     {
-        // Close + reopen the same path so the OS releases the file handle. This
-        // lets users copy/delete the active log without closing the app.
-        var path = CurrentLogFilePath;
-        if (path is null) return Task.CompletedTask;
-
         return Task.Run(() =>
         {
             try
             {
-                _writer.Flush();
-                // Drain anything pending so the file is fully written.
-                while (_channel.Reader.TryRead(out _)) { }
+                while (_channel.Reader.TryRead(out var entry)) WriteEntry(entry.Line);
                 _writer.Flush();
             }
             catch (Exception ex)
@@ -184,9 +203,13 @@ public sealed class Logger : ILogger
 
     public void Dispose()
     {
+        // Complete first and let the consumer drain the queue; cancel only if it overruns.
         try { _channel.Writer.TryComplete(); } catch { }
-        try { _cts.Cancel(); } catch { }
-        try { _consumer.Wait(TimeSpan.FromSeconds(2)); } catch { }
+        try
+        {
+            if (!_consumer.Wait(TimeSpan.FromSeconds(2))) _cts.Cancel();
+        }
+        catch { }
         try { _writer.Dispose(); } catch { }
         _cts.Dispose();
     }
