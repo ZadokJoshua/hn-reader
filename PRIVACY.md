@@ -33,9 +33,10 @@ own privacy policy applies.
 
 - **Settings**: your theme, and whether to confirm before opening links in comments.
 - **Favourites** you save.
-- **Cached site icons**, refreshed after 30 days at most.
-- **Diagnostic logs** of app activity and errors, such as story IDs and website domains. They
-  never leave your PC, and files older than 7 days are deleted automatically.
+- **Cached site icons**, stored as small images, refreshed after 30 days at most and never
+  more than 10 MB in total.
+- **Error logs**: warnings and errors only, which may mention a story ID or website domain.
+  They never leave your PC, and files older than 7 days are deleted automatically.
 
 All of this lives in your Windows user profile, in the app's own data folder. Uninstalling
 the app removes it. If you export your favourites, the exported file goes wherever you choose

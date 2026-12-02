@@ -43,6 +43,13 @@ public static class AppFileNames
     public static readonly TimeSpan FAVICON_NEGATIVE_TTL = TimeSpan.FromHours(6);
     public static readonly TimeSpan FAVICON_DISK_TTL = TimeSpan.FromDays(30);
 
+    // Hard ceiling for the on-disk icon cache; the oldest icons go first when it's exceeded.
+    // Icons are stored as small PNGs (see FAVICON_STORED_SIZE), so normal use stays far below it.
+    public const long FAVICON_DISK_MAX_BYTES = 10L * 1024L * 1024L;
+
+    // Icons are drawn at 16 px; 64 px keeps them crisp up to 400 % display scaling.
+    public const int FAVICON_STORED_SIZE = 64;
+
     public const int FAVICON_MEMORY_CACHE_SIZE = 512;
     public const int FAVICON_BITMAP_CACHE_SIZE = 256;
 }

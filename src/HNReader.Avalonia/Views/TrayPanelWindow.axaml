@@ -1,0 +1,191 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="using:HNReader.Avalonia.Controls"
+        x:Class="HNReader.Avalonia.Views.TrayPanelWindow"
+        Title="HN Reader"
+        Width="404" Height="584"
+        CanResize="False"
+        ShowInTaskbar="False"
+        Topmost="True"
+        SystemDecorations="None"
+        WindowStartupLocation="Manual"
+        Background="Transparent"
+        TransparencyLevelHint="Transparent">
+
+    <Window.Styles>
+        <!-- Category tabs: a quiet segmented control; the selected tab carries the accent. -->
+        <Style Selector="Button.tab">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="0,6" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Foreground" Value="{DynamicResource HnTextSecondaryBrush}" />
+        </Style>
+        <Style Selector="Button.tab /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.tab:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource HnSelectionHoverBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource HnTextPrimaryBrush}" />
+        </Style>
+        <Style Selector="Button.tab.selected /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource HnAccentBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource HnTextOnAccentBrush}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+
+        <Style Selector="Border.skeleton">
+            <Setter Property="Background" Value="{DynamicResource HnSelectionHoverBrush}" />
+            <Setter Property="CornerRadius" Value="4" />
+        </Style>
+
+        <Style Selector="ListBox#StoryList > ListBoxItem">
+            <Setter Property="Padding" Value="10,8" />
+            <Setter Property="Margin" Value="0,1" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+        <Style Selector="ListBox#StoryList > ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource HnSelectionHoverBrush}" />
+        </Style>
+        <Style Selector="ListBox#StoryList > ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter,
+                         ListBox#StoryList > ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                         ListBox#StoryList > ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource HnSelectionBackgroundBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource HnTextPrimaryBrush}" />
+        </Style>
+    </Window.Styles>
+
+    <!-- The margin leaves room for the drop shadow inside the transparent window. -->
+    <Border Margin="12"
+            CornerRadius="8"
+            Background="{DynamicResource HnContentBackgroundBrush}"
+            BorderBrush="{DynamicResource HnCardStrokeBrush}"
+            BorderThickness="1"
+            BoxShadow="0 4 16 0 #40000000"
+            ClipToBounds="True">
+        <Grid RowDefinitions="Auto,Auto,*,Auto">
+
+            <!-- Header -->
+            <Grid Grid.Row="0" Margin="14,12,10,8" ColumnDefinitions="Auto,*,Auto,Auto">
+                <c:HnLogo Grid.Column="0" Width="28" Height="28" VerticalAlignment="Center"
+                          IsAnimating="{Binding IsLoading}" />
+                <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center" Spacing="1">
+                    <TextBlock Text="HN Reader" FontWeight="SemiBold" FontSize="14"
+                               Foreground="{DynamicResource HnTextPrimaryBrush}" />
+                    <TextBlock Text="{Binding UpdatedText}" FontSize="11"
+                               Foreground="{DynamicResource HnTextTertiaryBrush}"
+                               IsVisible="{Binding UpdatedText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                </StackPanel>
+                <Button Grid.Column="2" Classes="IconActionButtonStyle" Background="Transparent"
+                        Command="{Binding RefreshCommand}"
+                        ToolTip.Tip="Refresh" AutomationProperties.Name="Refresh">
+                    <c:IconGlyph Glyph="{StaticResource IconRefresh}" />
+                </Button>
+                <Button Grid.Column="3" Classes="IconActionButtonStyle" Background="Transparent" Margin="2,0,0,0"
+                        Click="OnOpenAppClick"
+                        ToolTip.Tip="Open HN Reader" AutomationProperties.Name="Open HN Reader">
+                    <c:IconGlyph Glyph="{StaticResource IconExternal}" />
+                </Button>
+            </Grid>
+
+            <!-- Category tabs -->
+            <Border Grid.Row="1" Margin="12,0,12,6" Padding="3" CornerRadius="8"
+                    Background="{DynamicResource HnPageBackgroundBrush}">
+                <ItemsControl ItemsSource="{Binding Categories}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <UniformGrid Rows="1" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Classes="tab"
+                                    Classes.selected="{Binding IsSelected}"
+                                    Content="{Binding Label}"
+                                    Command="{Binding $parent[Window].DataContext.SelectCategoryCommand}"
+                                    CommandParameter="{Binding Type}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Border>
+
+            <!-- Body -->
+            <Panel Grid.Row="2">
+                <!-- Stories -->
+                <ListBox x:Name="StoryList"
+                         ItemsSource="{Binding Stories}"
+                         IsVisible="{Binding ShowStories}"
+                         Background="Transparent"
+                         Padding="6,0"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         Tapped="OnStoryTapped"
+                         KeyDown="OnStoryKeyDown">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Grid ColumnDefinitions="26,*">
+                                <TextBlock Grid.Column="0" Text="{Binding Rank}"
+                                           FontSize="13" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource HnAccentTextBrush}"
+                                           VerticalAlignment="Top" Margin="0,1,0,0" />
+                                <StackPanel Grid.Column="1" Spacing="3">
+                                    <TextBlock Text="{Binding Title}"
+                                               FontSize="13" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource HnTextPrimaryBrush}"
+                                               TextWrapping="Wrap" MaxLines="2"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding Meta}"
+                                               FontSize="11"
+                                               Foreground="{DynamicResource HnTextSecondaryBrush}"
+                                               TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+
+                <!-- First load: skeleton rows -->
+                <StackPanel IsVisible="{Binding ShowSkeleton}" Margin="16,6" Spacing="18">
+                    <StackPanel Spacing="6"><Border Classes="skeleton" Height="12" Width="300" HorizontalAlignment="Left" /><Border Classes="skeleton" Height="9" Width="180" HorizontalAlignment="Left" /></StackPanel>
+                    <StackPanel Spacing="6"><Border Classes="skeleton" Height="12" Width="260" HorizontalAlignment="Left" /><Border Classes="skeleton" Height="9" Width="200" HorizontalAlignment="Left" /></StackPanel>
+                    <StackPanel Spacing="6"><Border Classes="skeleton" Height="12" Width="310" HorizontalAlignment="Left" /><Border Classes="skeleton" Height="9" Width="160" HorizontalAlignment="Left" /></StackPanel>
+                    <StackPanel Spacing="6"><Border Classes="skeleton" Height="12" Width="240" HorizontalAlignment="Left" /><Border Classes="skeleton" Height="9" Width="190" HorizontalAlignment="Left" /></StackPanel>
+                    <StackPanel Spacing="6"><Border Classes="skeleton" Height="12" Width="290" HorizontalAlignment="Left" /><Border Classes="skeleton" Height="9" Width="170" HorizontalAlignment="Left" /></StackPanel>
+                </StackPanel>
+
+                <!-- Error -->
+                <StackPanel IsVisible="{Binding HasError}" VerticalAlignment="Center"
+                            HorizontalAlignment="Center" Margin="32,0" Spacing="8">
+                    <c:IconGlyph Glyph="{StaticResource IconWarning}" FontSize="28"
+                                 Foreground="{DynamicResource HnTextTertiaryBrush}" />
+                    <TextBlock Text="{Binding ErrorTitle}" FontWeight="SemiBold" FontSize="14"
+                               HorizontalAlignment="Center" TextAlignment="Center"
+                               Foreground="{DynamicResource HnTextPrimaryBrush}" />
+                    <TextBlock Text="{Binding ErrorMessage}" FontSize="12" TextWrapping="Wrap"
+                               HorizontalAlignment="Center" TextAlignment="Center"
+                               Foreground="{DynamicResource HnTextSecondaryBrush}" />
+                    <Button Classes="outlined" Content="Try again" HorizontalAlignment="Center"
+                            Margin="0,6,0,0" Command="{Binding RefreshCommand}" />
+                </StackPanel>
+            </Panel>
+
+            <!-- Footer -->
+            <Border Grid.Row="3" BorderBrush="{DynamicResource HnDividerBrush}" BorderThickness="0,1,0,0">
+                <Button Click="OnViewAllClick"
+                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                        Background="Transparent" BorderThickness="0" CornerRadius="0"
+                        Padding="0,12">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <TextBlock Text="{Binding ViewAllText}" FontSize="13" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource HnAccentTextBrush}" />
+                        <c:IconGlyph Glyph="{StaticResource IconArrowRight}" FontSize="13"
+                                     Foreground="{DynamicResource HnAccentTextBrush}" />
+                    </StackPanel>
+                </Button>
+            </Border>
+        </Grid>
+    </Border>
+</Window>
